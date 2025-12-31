@@ -1,6 +1,6 @@
+use futures::StreamExt;
 use std::env::args;
 use std::io;
-use futures::StreamExt;
 
 #[tokio::main]
 async fn main() -> io::Result<()> {

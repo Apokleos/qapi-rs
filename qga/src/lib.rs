@@ -3,12 +3,12 @@
 
 include!(concat!(env!("OUT_DIR"), "/qga.rs"));
 
-use std::{io, str, fmt, error};
 use serde::{Deserialize, Serialize};
+use std::{error, fmt, io, str};
 
-pub trait QgaCommand: qapi_spec::Command { }
-impl<'a, T: QgaCommand> QgaCommand for &'a T { }
-impl<'a, T: QgaCommand> QgaCommand for &'a mut T { }
+pub trait QgaCommand: qapi_spec::Command {}
+impl<'a, T: QgaCommand> QgaCommand for &'a T {}
+impl<'a, T: QgaCommand> QgaCommand for &'a mut T {}
 
 #[derive(Copy, Clone, Debug, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
@@ -32,7 +32,8 @@ impl GuestExecStatus {
     }
 
     fn message(&self) -> String {
-        let (err0, err1) = if let Some(Ok(data)) = self.err_data.as_ref().map(|s| str::from_utf8(s)) {
+        let (err0, err1) = if let Some(Ok(data)) = self.err_data.as_ref().map(|s| str::from_utf8(s))
+        {
             (": ", data)
         } else {
             ("", "")
@@ -45,7 +46,10 @@ impl GuestExecStatus {
         };
 
         if let Some(code) = self.exitcode {
-            format!("guest process exited with code {}{}{}{}", code, sig, err0, err1)
+            format!(
+                "guest process exited with code {}{}{}{}",
+                code, sig, err0, err1
+            )
         } else if self.exited {
             format!("guest process exited{}{}{}", sig, err0, err1)
         } else {

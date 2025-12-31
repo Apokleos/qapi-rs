@@ -30,6 +30,7 @@ tokio-util = { version = "^0.7.0", features = ["codec"], optional = true }
 futures = { version = "^0.3.5", optional = true }
 memchr = { version = "^2.3.3", optional = true }
 bytes = { version = "^1.0.0", optional = true }
+nix = { version = "0.30.1", optional = true }
 
 qapi-spec = { version = "0.3", path = "../spec" }
 qapi-qga = { version = "0.13", path = "../qga", optional = true }
@@ -42,5 +43,5 @@ async = ["futures"]
 async-tokio = ["async", "tokio", "tokio-util", "bytes", "memchr"]
 async-tokio-net = ["async-tokio", "tokio/net"]
 async-tokio-spawn = ["async-tokio", "tokio/rt"]
-async-tokio-all = ["async-tokio-net", "async-tokio-spawn"]
+async-tokio-all = ["async-tokio-net", "async-tokio-spawn", "nix"]
 async-tower = ["async", "tower-service"]

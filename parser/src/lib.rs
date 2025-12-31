@@ -1,10 +1,10 @@
 #![doc(html_root_url = "https://docs.rs/qapi-parser/0.11.0")]
 
 pub mod spec {
-    use std::fmt;
-    use serde::de::{Deserializer, Visitor, SeqAccess, MapAccess, Error};
     use serde::de::value::MapAccessDeserializer;
+    use serde::de::{Deserializer, Error, MapAccess, SeqAccess, Visitor};
     use serde::Deserialize;
+    use std::fmt;
 
     #[derive(Debug, Clone, Deserialize)]
     #[serde(untagged, rename_all = "lowercase")]
@@ -17,15 +17,9 @@ pub mod spec {
         Event(Event),
         CombinedUnion(CombinedUnion),
         Union(Union),
-        PragmaWhitelist {
-            pragma: PragmaWhitelist
-        },
-        PragmaExceptions {
-            pragma: PragmaExceptions
-        },
-        PragmaDocRequired {
-            pragma: PragmaDocRequired
-        },
+        PragmaWhitelist { pragma: PragmaWhitelist },
+        PragmaExceptions { pragma: PragmaExceptions },
+        PragmaDocRequired { pragma: PragmaDocRequired },
     }
 
     #[derive(Debug, Default, Clone)]
@@ -51,15 +45,16 @@ pub mod spec {
             use serde::de::IntoDeserializer;
 
             let fields: serde_json::Map<String, serde_json::Value> = Deserialize::deserialize(d)?;
-            let fields = fields.into_iter().map(|(n, t)|
-                Type::deserialize(t.into_deserializer()).map(|t|
-                    Value::new(&n, t)
-                ).map_err(D::Error::custom)
-            ).collect::<Result<_, _>>()?;
+            let fields = fields
+                .into_iter()
+                .map(|(n, t)| {
+                    Type::deserialize(t.into_deserializer())
+                        .map(|t| Value::new(&n, t))
+                        .map_err(D::Error::custom)
+                })
+                .collect::<Result<_, _>>()?;
 
-            Ok(Data {
-                fields,
-            })
+            Ok(Data { fields })
         }
     }
 
@@ -192,7 +187,7 @@ pub mod spec {
                     Ok(Type {
                         conditional: ty.conditional,
                         features: ty.features,
-                        .. ty.ty
+                        ..ty.ty
                     })
                 }
 
@@ -235,15 +230,9 @@ pub mod spec {
     #[serde(untagged, rename_all = "kebab-case")]
     pub enum Conditional {
         Define(ConditionalDefinition),
-        Not {
-            not: ConditionalDefinition,
-        },
-        All {
-            all: Vec<ConditionalDefinition>,
-        },
-        Any {
-            any: Vec<ConditionalDefinition>,
-        },
+        Not { not: ConditionalDefinition },
+        All { all: Vec<ConditionalDefinition> },
+        Any { any: Vec<ConditionalDefinition> },
     }
 
     #[derive(Debug, Clone, Deserialize)]
@@ -280,8 +269,12 @@ pub mod spec {
     }
 
     impl Command {
-        fn success_response_default() -> bool { true }
-        fn gen_default() -> bool { true }
+        fn success_response_default() -> bool {
+            true
+        }
+        fn gen_default() -> bool {
+            true
+        }
     }
 
     #[derive(Debug, Clone, Deserialize)]
@@ -482,9 +475,9 @@ pub mod spec {
 
 pub use self::spec::Spec;
 
-use std::path::{Path, PathBuf};
-use std::ops::{Deref, DerefMut};
 use std::io;
+use std::ops::{Deref, DerefMut};
+use std::path::{Path, PathBuf};
 
 pub struct Parser {
     data: String,
@@ -502,14 +495,18 @@ impl Parser {
     }
 
     pub fn strip_comments(s: &str) -> String {
-        let lines: Vec<String> = s.lines()
+        let lines: Vec<String> = s
+            .lines()
             .filter(|l| !l.trim().starts_with("#") && !l.trim().is_empty())
             .map(|s| s.replace("'", "\""))
-            .map(|s| if let Some(i) = s.find('#') {
-                s[..i].to_owned()
-            } else {
-                s
-            }).collect();
+            .map(|s| {
+                if let Some(i) = s.find('#') {
+                    s[..i].to_owned()
+                } else {
+                    s
+                }
+            })
+            .collect();
         lines.join("\n")
     }
 }
@@ -525,18 +522,22 @@ impl Iterator for Parser {
                 Ok(res) => {
                     self.eof = true;
                     Ok(res)
-                },
+                }
                 Err(e) => {
                     let (line, col) = (e.line(), e.column());
                     if line == 0 || col == 0 {
                         Err(e)
                     } else {
-                        let count: usize =  self.data[self.pos..].lines().map(|l| l.len() + 1).take(line - 1).sum();
-                        let str = &self.data[self.pos .. (self.pos + count + col - 1)];
+                        let count: usize = self.data[self.pos..]
+                            .lines()
+                            .map(|l| l.len() + 1)
+                            .take(line - 1)
+                            .sum();
+                        let str = &self.data[self.pos..(self.pos + count + col - 1)];
                         self.pos += count;
                         serde_json::from_str(str)
                     }
-                },
+                }
             })
         }
     }
@@ -549,7 +550,10 @@ pub trait QemuRepo {
     fn pop_context(&mut self);
     fn context(&self) -> &Path;
 
-    fn include<P: AsRef<Path>>(&mut self, p: P) -> Result<(QemuRepoContext<'_, Self>, String), Self::Error>;
+    fn include<P: AsRef<Path>>(
+        &mut self,
+        p: P,
+    ) -> Result<(QemuRepoContext<'_, Self>, String), Self::Error>;
 }
 
 #[derive(Debug, Clone)]
@@ -567,12 +571,7 @@ impl<'a, R: QemuRepo + ?Sized + 'a> QemuRepoContext<'a, R> {
         let include_path = repo.context().join(path);
         repo.push_context(include_path.parent().unwrap());
 
-        (
-            QemuRepoContext {
-                repo,
-            },
-            include_path,
-        )
+        (QemuRepoContext { repo }, include_path)
     }
 }
 
@@ -620,7 +619,10 @@ impl QemuRepo for QemuFileRepo {
         self.paths.last().unwrap()
     }
 
-    fn include<P: AsRef<Path>>(&mut self, p: P) -> Result<(QemuRepoContext<'_, Self>, String), Self::Error> {
+    fn include<P: AsRef<Path>>(
+        &mut self,
+        p: P,
+    ) -> Result<(QemuRepoContext<'_, Self>, String), Self::Error> {
         use std::fs::File;
         use std::io::Read;
 
@@ -656,11 +658,17 @@ mod test {
 
     #[test]
     fn parse_qapi() {
-        parse_schema(QemuFileRepo::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../schema/qapi/")));
+        parse_schema(QemuFileRepo::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../schema/qapi/"
+        )));
     }
 
     #[test]
     fn parse_qga() {
-        parse_schema(QemuFileRepo::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../schema/qga/")));
+        parse_schema(QemuFileRepo::new(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../schema/qga/"
+        )));
     }
 }

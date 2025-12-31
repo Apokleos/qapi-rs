@@ -1,21 +1,21 @@
 #![doc(html_root_url = "https://docs.rs/qapi-spec/0.3.2")]
 
-use std::{io, error, fmt, str};
-use std::marker::PhantomData;
-use serde::{Serialize, Serializer, Deserialize, Deserializer};
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::marker::PhantomData;
+use std::{error, fmt, io, str};
 
 pub use serde_json::Value as Any;
 pub type Dictionary = serde_json::Map<String, Any>;
 
 #[derive(Debug, Copy, Clone, Serialize, Deserialize)]
-pub struct Empty { }
+pub struct Empty {}
 
-pub enum Never { }
+pub enum Never {}
 
 impl Serialize for Never {
     fn serialize<S: Serializer>(&self, _: S) -> Result<S::Ok, S::Error> {
-        match *self { }
+        match *self {}
     }
 }
 
@@ -29,9 +29,9 @@ impl<'de> Deserialize<'de> for Never {
 
 #[doc(hidden)]
 pub mod base64 {
-    use serde::{Serialize, Serializer, Deserialize, Deserializer};
-    use serde::de::{Error, Unexpected};
     use base64::{prelude::*, DecodeError};
+    use serde::de::{Error, Unexpected};
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
     pub fn serialize<S: Serializer>(data: &[u8], serializer: S) -> Result<S::Ok, S::Error> {
         BASE64_STANDARD.encode(data).serialize(serializer)
@@ -41,37 +41,46 @@ pub mod base64 {
         // TODO: deserialize to borrowed &str
         let str = String::deserialize(deserializer)?;
 
-        BASE64_STANDARD.decode(&str)
-            .map_err(|e| de_err(&str, e))
+        BASE64_STANDARD.decode(&str).map_err(|e| de_err(&str, e))
     }
 
     pub fn de_err<E: Error>(str: &str, err: DecodeError) -> E {
         match err {
-            DecodeError::InvalidByte(..) | DecodeError::InvalidPadding =>
-                E::invalid_value(Unexpected::Str(str), &"base64"),
-            DecodeError::InvalidLength(len) =>
-                E::invalid_length(len, &"valid base64 length"),
-            DecodeError::InvalidLastSymbol(..) =>
-                E::invalid_value(Unexpected::Str(str), &"truncated or corrupted base64"),
+            DecodeError::InvalidByte(..) | DecodeError::InvalidPadding => {
+                E::invalid_value(Unexpected::Str(str), &"base64")
+            }
+            DecodeError::InvalidLength(len) => E::invalid_length(len, &"valid base64 length"),
+            DecodeError::InvalidLastSymbol(..) => {
+                E::invalid_value(Unexpected::Str(str), &"truncated or corrupted base64")
+            }
         }
     }
 }
 
 #[doc(hidden)]
 pub mod base64_opt {
-    use serde::{Serializer, Deserialize, Deserializer};
     use crate::base64;
     use ::base64::prelude::*;
+    use serde::{Deserialize, Deserializer, Serializer};
 
-    pub fn serialize<S: Serializer>(data: &Option<Vec<u8>>, serializer: S) -> Result<S::Ok, S::Error> {
-        base64::serialize(data.as_ref().expect("use skip_serializing_with"), serializer)
+    pub fn serialize<S: Serializer>(
+        data: &Option<Vec<u8>>,
+        serializer: S,
+    ) -> Result<S::Ok, S::Error> {
+        base64::serialize(
+            data.as_ref().expect("use skip_serializing_with"),
+            serializer,
+        )
     }
 
-    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Option<Vec<u8>>, D::Error> {
+    pub fn deserialize<'de, D: Deserializer<'de>>(
+        deserializer: D,
+    ) -> Result<Option<Vec<u8>>, D::Error> {
         // TODO: deserialize to borrowed &str
         let str = <Option<String>>::deserialize(deserializer)?;
         if let Some(ref str) = str {
-            BASE64_STANDARD.decode(str)
+            BASE64_STANDARD
+                .decode(str)
                 .map(Some)
                 .map_err(|e| base64::de_err(str, e))
         } else {
@@ -81,8 +90,8 @@ pub mod base64_opt {
 }
 
 mod error_serde {
-    use serde::{Serialize, Serializer, Deserialize, Deserializer};
-    use crate::{Error, ErrorClass, Any};
+    use crate::{Any, Error, ErrorClass};
+    use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
     #[derive(Deserialize)]
     pub struct ErrorValue {
@@ -118,7 +127,8 @@ mod error_serde {
                     desc: &self.desc[..],
                 },
                 id: self.id.as_ref(),
-            }.serialize(serializer)
+            }
+            .serialize(serializer)
         }
     }
 
@@ -193,13 +203,13 @@ pub unsafe trait Enum: DeserializeOwned + str::FromStr + Copy + 'static {
     fn discriminant(&self) -> usize;
 
     fn name(&self) -> &'static str {
-        unsafe {
-            Self::NAMES.get_unchecked(self.discriminant())
-        }
+        unsafe { Self::NAMES.get_unchecked(self.discriminant()) }
     }
 
     fn from_name(s: &str) -> Option<Self> {
-        Self::NAMES.iter().zip(Self::VARIANTS)
+        Self::NAMES
+            .iter()
+            .zip(Self::VARIANTS)
             .find(|&(&n, _)| n == s)
             .map(|(_, &v)| v)
     }
@@ -244,13 +254,19 @@ pub struct Error {
 
 pub type CommandResult<C> = Result<<C as Command>::Ok, Error>;
 
-fn serialize_command_name<C: Command, S: Serializer>(_: &PhantomData<&'static str>, s: S) -> Result<S::Ok, S::Error> {
+fn serialize_command_name<C: Command, S: Serializer>(
+    _: &PhantomData<&'static str>,
+    s: S,
+) -> Result<S::Ok, S::Error> {
     C::NAME.serialize(s)
 }
 
 #[derive(Serialize)]
 pub struct Execute<C, I = Never> {
-    #[serde(serialize_with = "serialize_command_name::<C, _>", bound = "C: Command")]
+    #[serde(
+        serialize_with = "serialize_command_name::<C, _>",
+        bound = "C: Command"
+    )]
     pub execute: PhantomData<&'static str>,
     pub arguments: C,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -259,7 +275,11 @@ pub struct Execute<C, I = Never> {
 
 #[derive(Serialize)]
 pub struct ExecuteOob<C, I = Any> {
-    #[serde(rename = "exec-oob", serialize_with = "serialize_command_name::<C, _>", bound = "C: Command")]
+    #[serde(
+        rename = "exec-oob",
+        serialize_with = "serialize_command_name::<C, _>",
+        bound = "C: Command"
+    )]
     pub execute_oob: PhantomData<&'static str>,
     pub arguments: C,
     pub id: I,

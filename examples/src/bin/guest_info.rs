@@ -1,12 +1,14 @@
+use qapi::{qga, Qga};
+use std::env::args;
 #[cfg(unix)]
 use std::os::unix::net::UnixStream;
-use std::env::args;
-use qapi::{qga, Qga};
 
 pub fn main() {
     ::env_logger::init();
 
-    let socket_addr = args().nth(1).expect("argument: QEMU Guest Agent socket path");
+    let socket_addr = args()
+        .nth(1)
+        .expect("argument: QEMU Guest Agent socket path");
     #[cfg(unix)]
     let stream = UnixStream::connect(socket_addr).expect("failed to connect to socket");
     #[cfg(not(unix))]
@@ -17,6 +19,6 @@ pub fn main() {
     let sync_value = &stream as *const _ as usize as i32;
     qga.guest_sync(sync_value).expect("handshake failed");
 
-    let info = qga.execute(&qga::guest_info { }).unwrap();
+    let info = qga.execute(&qga::guest_info {}).unwrap();
     println!("Guest Agent version: {}", info.version);
 }

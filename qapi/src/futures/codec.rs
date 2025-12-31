@@ -1,7 +1,7 @@
+use bytes::{BufMut, BytesMut};
+use serde::{de::DeserializeOwned, Serialize};
 use std::io;
 use std::marker::PhantomData;
-use bytes::{BytesMut, BufMut};
-use serde::{de::DeserializeOwned, Serialize};
 
 pub struct JsonLinesCodec<D = ()> {
     next_index: usize,
@@ -24,14 +24,12 @@ impl<D: DeserializeOwned> JsonLinesCodec<D> {
                 let index = offset + self.next_index;
                 self.next_index = 0;
                 let line = buf.split_to(index + 1);
-                serde_json::from_slice(&line)
-                    .map_err(From::from)
-                    .map(Some)
-            },
+                serde_json::from_slice(&line).map_err(From::from).map(Some)
+            }
             None => {
                 self.next_index = buf.len();
                 Ok(None)
-            },
+            }
         }
     }
 
@@ -39,9 +37,7 @@ impl<D: DeserializeOwned> JsonLinesCodec<D> {
         if buf.is_empty() {
             Ok(None)
         } else {
-            serde_json::from_slice(buf)
-                .map_err(From::from)
-                .map(Some)
+            serde_json::from_slice(buf).map_err(From::from).map(Some)
         }
     }
 }

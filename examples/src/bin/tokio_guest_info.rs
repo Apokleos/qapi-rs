@@ -5,7 +5,9 @@ use std::io;
 async fn main() -> io::Result<()> {
     ::env_logger::init();
 
-    let socket_addr = args().nth(1).expect("argument: QEMU Guest Agent socket path");
+    let socket_addr = args()
+        .nth(1)
+        .expect("argument: QEMU Guest Agent socket path");
 
     #[cfg(unix)]
     let stream = qapi::futures::QgaStreamTokio::open_uds(socket_addr).await?;
@@ -16,7 +18,7 @@ async fn main() -> io::Result<()> {
     let sync_value = &qga as *const _ as usize as i32;
     qga.guest_sync(sync_value).await?;
 
-    let info = qga.execute(qapi::qga::guest_info { }).await?;
+    let info = qga.execute(qapi::qga::guest_info {}).await?;
     println!("Guest Agent version: {}", info.version);
 
     {
